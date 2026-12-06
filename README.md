@@ -27,8 +27,8 @@ cd "c:\Users\christopher.owen\OneDrive - Arup\Arup\AI\OvaDue"
 - On the first visit in a browser, the dashboard asks the user to select the office cities they want to see. This becomes the default office filter until it is changed in the sidebar.
 - Late orders are flagged when `OTD Days` is above threshold and/or `PlannedDeliveryDate` is overdue beyond your grace setting.
 - Actual delivery confirmations are not included in the current source reports. Delivery Performance reports first observed `Shipped` status separately from actual delivery, and shows promised versus current planned dates and their movement over time.
-- Snapshot date is extracted from filenames like `osreport_ArupBacklog_2026-08-18_0818.xls`.
-- Put new `.xls` or `.xlsx` reports in `uploads\`. Each refresh imports them into `data\ovadue.db`, moves the file to `imported data\`, and keeps one year of archived reports. Open dashboard sessions check hourly; use `Refresh data now` to import immediately. Legacy `.xls` files in the repo root are imported on the next refresh too.
+- Snapshot date is extracted from filenames like `osreport_ArupBacklog_2026-08-18_0818.xls`, or month-day names like `HP Backorder Report Dec04.xlsm`.
+- Put new `.xls`, `.xlsx`, or `.xlsm` reports in `uploads\`. Each refresh imports them into `data\ovadue.db`, moves the file to `imported data\`, and keeps one year of archived reports. Open dashboard sessions check hourly; use `Refresh data now` to import immediately. Legacy report files in the repo root are imported on the next refresh too.
 
 ## Master Launch Control
 

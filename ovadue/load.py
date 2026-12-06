@@ -22,17 +22,23 @@ DATE_COLS = (
 )
 
 
+OOXML_SUFFIXES = {".xlsx", ".xlsm"}
+REPORT_SUFFIXES = {".xls", *OOXML_SUFFIXES}
+
+
 def select_report_files(data_dir: str | Path) -> list[Path]:
     chosen: dict[str, Path] = {}
     for path in Path(data_dir).glob("osreport_ArupBacklog_*"):
-        if path.suffix.lower() not in {".xls", ".xlsx"}:
+        suffix = path.suffix.lower()
+        if suffix not in REPORT_SUFFIXES:
             continue
         match = SNAPSHOT_RE.search(path.name)
         if not match:
             continue
         stamp = f"{match.group(1)}_{match.group(2)}"
         prev = chosen.get(stamp)
-        if prev is None or (path.suffix.lower() == ".xlsx" and prev.suffix.lower() != ".xlsx"):
+        # Prefer OOXML (.xlsx / .xlsm) over legacy .xls for the same stamp.
+        if prev is None or (suffix in OOXML_SUFFIXES and prev.suffix.lower() not in OOXML_SUFFIXES):
             chosen[stamp] = path
     return [chosen[k] for k in sorted(chosen)]
 
@@ -84,7 +90,7 @@ def _parse_lt_weeks(value: object) -> float | None:
 
 
 def read_snapshot(path: Path) -> pd.DataFrame:
-    engine = "openpyxl" if path.suffix.lower() == ".xlsx" else "xlrd"
+    engine = "openpyxl" if path.suffix.lower() in OOXML_SUFFIXES else "xlrd"
     frame = pd.read_excel(path, engine=engine)
     frame.columns = [str(c).strip() for c in frame.columns]
     if "HPOrderNo" not in frame.columns:

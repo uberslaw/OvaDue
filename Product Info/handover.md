@@ -12,7 +12,7 @@ cd "c:\Users\christopher.owen\OneDrive - Arup\Arup\AI\OvaDue"
 
 Or activate the existing venv: `.venv\Scripts\Activate.ps1` then `streamlit run app.py`.
 
-Data files: `.xls`/`.xlsx` OS reports are read from the repo root **and** `uploads/`. Filename should contain a date like `osreport_ArupBacklog_2026-08-25_0807.xls` — the app parses that as the snapshot date; if no date is found it falls back to file mtime.
+Data files: `.xls`/`.xlsx`/`.xlsm` OS reports are read from the repo root **and** `uploads/`. Filename should contain a date like `osreport_ArupBacklog_2026-08-25_0807.xls` or `HP Backorder Report Dec04.xlsm` — the app parses that as the snapshot date; if no date is found it falls back to file mtime.
 
 ## Current state — "My Orders" page
 
