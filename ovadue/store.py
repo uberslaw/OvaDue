@@ -13,15 +13,74 @@ from pathlib import Path
 import pandas as pd
 
 DATE_PATTERN = re.compile(r"(\d{4}-\d{2}-\d{2})")
+# Matches names like "HP Backorder Report Dec04.xlsm" or "Report_Dec_4_2026.xlsx".
+MONTH_DAY_PATTERN = re.compile(
+    r"(?i)(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[.\s_-]*(\d{1,2})"
+    r"(?:[,\s_./-]+(\d{2,4}))?\b"
+)
+REPORT_EXTENSIONS = (".xls", ".xlsx", ".xlsm")
+REPORT_GLOBS = tuple(f"*{suffix}" for suffix in REPORT_EXTENSIONS)
+OOXML_EXTENSIONS = {".xlsx", ".xlsm"}
 RETENTION_DAYS = 365
 IMPORTED_DATA_DIRNAME = "imported data"
 
 
-def extract_snapshot_date(filename: str) -> pd.Timestamp | pd.NaT:
+def _month_token_to_number(token: str) -> int:
+    return {
+        "jan": 1,
+        "feb": 2,
+        "mar": 3,
+        "apr": 4,
+        "may": 5,
+        "jun": 6,
+        "jul": 7,
+        "aug": 8,
+        "sep": 9,
+        "oct": 10,
+        "nov": 11,
+        "dec": 12,
+    }[token[:3].lower()]
+
+
+def extract_snapshot_date(
+    filename: str,
+    reference: pd.Timestamp | None = None,
+) -> pd.Timestamp | pd.NaT:
     match = DATE_PATTERN.search(filename)
-    if not match:
+    if match:
+        return pd.to_datetime(match.group(1), errors="coerce")
+
+    month_match = MONTH_DAY_PATTERN.search(filename)
+    if not month_match:
         return pd.NaT
-    return pd.to_datetime(match.group(1), errors="coerce")
+
+    month = _month_token_to_number(month_match.group(1))
+    day = int(month_match.group(2))
+    year_token = month_match.group(3)
+    if reference is not None and pd.notna(reference):
+        ref = pd.Timestamp(reference).tz_localize(None).normalize()
+    else:
+        ref = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
+
+    if year_token:
+        year = int(year_token)
+        if year < 100:
+            year += 2000
+    else:
+        year = int(ref.year)
+
+    try:
+        candidate = pd.Timestamp(year=year, month=month, day=day)
+    except ValueError:
+        return pd.NaT
+
+    # Filenames without a year (e.g. Dec04) should not land months in the future.
+    if year_token is None and candidate > ref + pd.Timedelta(days=31):
+        try:
+            candidate = pd.Timestamp(year=year - 1, month=month, day=day)
+        except ValueError:
+            return pd.NaT
+    return candidate
 
 
 def imported_data_dir(root: Path) -> Path:
@@ -90,7 +149,7 @@ def discover_pending_files(root: Path) -> list[Path]:
     uploads, imported, _ = ensure_directories(root)
     imported_resolved = imported.resolve()
     unique: dict[str, Path] = {}
-    for pattern in ("*.xls", "*.xlsx"):
+    for pattern in REPORT_GLOBS:
         for path in root.glob(pattern):
             if imported_resolved not in path.resolve().parents:
                 unique[str(path.resolve())] = path
@@ -101,7 +160,13 @@ def discover_pending_files(root: Path) -> list[Path]:
 
 
 def read_excel_file(path: Path) -> pd.DataFrame:
-    engine = "xlrd" if path.suffix.lower() == ".xls" else None
+    suffix = path.suffix.lower()
+    if suffix == ".xls":
+        engine = "xlrd"
+    elif suffix in OOXML_EXTENSIONS:
+        engine = "openpyxl"
+    else:
+        engine = None
     return pd.read_excel(path, sheet_name=0, engine=engine)
 
 
@@ -153,11 +218,12 @@ def _import_one_file(conn: sqlite3.Connection, path: Path, imported_dir: Path) -
         return False
 
     frame = read_excel_file(path)
-    snapshot_date = extract_snapshot_date(filename)
+    mtime_ts = pd.Timestamp(stat.st_mtime, unit="s")
+    snapshot_date = extract_snapshot_date(filename, reference=mtime_ts)
     if isinstance(snapshot_date, pd.Timestamp) and pd.notna(snapshot_date):
         snapshot_iso = snapshot_date.normalize().strftime("%Y-%m-%d")
     else:
-        snapshot_iso = pd.Timestamp(stat.st_mtime, unit="s").normalize().strftime("%Y-%m-%d")
+        snapshot_iso = mtime_ts.normalize().strftime("%Y-%m-%d")
 
     _delete_file_records(conn, filename)
 
@@ -206,12 +272,10 @@ def _file_reference_date(path: Path, snapshot_date_str: str | None) -> datetime:
             return datetime.strptime(snapshot_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
         except ValueError:
             pass
-    match = DATE_PATTERN.search(path.name)
-    if match:
-        try:
-            return datetime.strptime(match.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        except ValueError:
-            pass
+    mtime_ts = pd.Timestamp(path.stat().st_mtime, unit="s")
+    parsed = extract_snapshot_date(path.name, reference=mtime_ts)
+    if isinstance(parsed, pd.Timestamp) and pd.notna(parsed):
+        return datetime(parsed.year, parsed.month, parsed.day, tzinfo=timezone.utc)
     return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
 
 
@@ -237,7 +301,10 @@ def prune_imported_data(
         conn.execute("DELETE FROM imported_files WHERE id = ?", (record["id"],))
         removed += 1
 
-    for path in sorted(imported_dir.glob("*.xls")) + sorted(imported_dir.glob("*.xlsx")):
+    archived = []
+    for pattern in REPORT_GLOBS:
+        archived.extend(imported_dir.glob(pattern))
+    for path in sorted(archived):
         if not path.exists():
             continue
         if _file_reference_date(path, None) >= cutoff:

@@ -1310,7 +1310,7 @@ def main() -> None:
     df_all = load_all_data(db_signature)
     if df_all.empty:
         st.error(
-            "No imported report history found. Put new .xls or .xlsx files in uploads\\ "
+            "No imported report history found. Put new .xls, .xlsx, or .xlsm files in uploads\\ "
             "and use Refresh data now."
         )
         return

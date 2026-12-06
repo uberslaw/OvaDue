@@ -92,7 +92,7 @@ New-Item -ItemType Directory -Force -Path .\data, .\uploads | Out-Null
 
 (`package-include.json` → `ensureDirectories`: `data`, `uploads`.)
 
-Put outstanding-order reports (`.xls` / `.xlsx`) in `uploads\`.
+Put outstanding-order reports (`.xls` / `.xlsx` / `.xlsm`) in `uploads\`.
 
 ### 5. Start Streamlit manually
 

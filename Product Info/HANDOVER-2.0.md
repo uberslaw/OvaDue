@@ -64,7 +64,7 @@ Reproduce this information architecture and scoring in the live site. Use `ovadu
 | Older zip | `C:\OvaDue\OvaDue-handover.zip` | Superseded |
 | HP reports | **Not in this zip** | Live app already has them; on this machine they sit in `C:\OvaDue\data\` |
 
-**Report filename shape** (only if the live ingest still parses those names). `ovadue/load.py` `select_report_files(data_dir)` does `Path(data_dir).glob("osreport_ArupBacklog_*")`, keeps suffixes `.xls` / `.xlsx` only, and requires regex `osreport_ArupBacklog_(\d{4}-\d{2}-\d{2})_(\d{3,5})` (`SNAPSHOT_RE`, case-insensitive). Same date+time stamp: **prefer `.xlsx`**. HHMM = first 4 digits of the time group. Example names: `osreport_ArupBacklog_2026-02-19_0931.xls`, `…_2026-07-09_06461.xls` (5-digit time group), `…_2026-07-16_0608 1.xls` (space + suffix still matches).
+**Report filename shape** (only if the live ingest still parses those names). `ovadue/load.py` `select_report_files(data_dir)` does `Path(data_dir).glob("osreport_ArupBacklog_*")`, keeps suffixes `.xls` / `.xlsx` / `.xlsm`, and requires regex `osreport_ArupBacklog_(\d{4}-\d{2}-\d{2})_(\d{3,5})` (`SNAPSHOT_RE`, case-insensitive). Same date+time stamp: **prefer `.xlsx`/`.xlsm` over `.xls`**. HHMM = first 4 digits of the time group. Example names: `osreport_ArupBacklog_2026-02-19_0931.xls`, `…_2026-07-09_06461.xls` (5-digit time group), `…_2026-07-16_0608 1.xls` (space + suffix still matches). Live ingest via `ovadue/store.py` also accepts any `*.xlsm` in `uploads\` (e.g. `HP Backorder Report Dec04.xlsm`) and parses month-day filenames when ISO dates are absent.
 
 The Analysis sidebar **Data folder** widget is a leftover local-path bind. Drop it and feed the live history frame instead.
 
